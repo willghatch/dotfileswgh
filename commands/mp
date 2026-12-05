@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 
+# Mount an encrypted prifs dir ($HOME/prifs/.enc/NAME) at $HOME/prifs/NAME.
+# New dirs use gocryptfs.
+# Existing dirs use whichever of gocryptfs or encfs created them, detected by the config file in the encrypted dir.
+
 if [[ 0 = "$#" || "$@" =~ "--help" ]]; then
     echo "Usage: mp [--new] name"
     exit 1
@@ -12,33 +16,56 @@ if [[ "--new" = "$name" ]]; then
     name="$2"
 fi
 
+enc="$HOME/prifs/.enc/$name"
+mnt="$HOME/prifs/$name"
+
 if [[ "$new" = 1 ]]; then
-    mkdir -p $HOME/prifs/$name $HOME/prifs/.enc/$name
+    mkdir -p "$mnt" "$enc"
 fi
 
-if [[ ! -d $HOME/prifs/.enc/$name ]]; then
+if [[ ! -d "$enc" ]]; then
     echo "Error, prifs enc doesn't exist for: $name"
     exit 1
 fi
-if [[ ! -d $HOME/prifs/$name ]]; then
+if [[ ! -d "$mnt" ]]; then
     echo "Error, prifs mount doesn't exist for: $name"
     exit 1
 fi
 
-idle="--idle=40"
+# Idle timeout in minutes, empty for no idle unmount.
+idle=40
 if [[ "$name" = "boot" ]]; then
     idle=""
 fi
 idle_opt=$(cat $DOTFILESWGH_PRI/prifs-idle-options 2>/dev/null | grep "^$name" | awk '{print $2}')
 if [[ -n "$idle_opt" ]]; then
-    idle="--idle=$idle_opt"
+    idle="$idle_opt"
 fi
 if [[ "$idle_opt" = "no" ]]; then
     idle=""
 fi
 
+if [[ -f "$enc/gocryptfs.conf" ]]; then
+    backend=gocryptfs
+elif [[ -f "$enc/.encfs6.xml" ]]; then
+    backend=encfs
+elif [[ "$new" = 1 ]]; then
+    chmod 700 "$enc" &&
+    gocryptfs -init "$enc" || exit 1
+    backend=gocryptfs
+else
+    echo "Error, no gocryptfs.conf or .encfs6.xml in $enc (use --new to initialize with gocryptfs)"
+    exit 1
+fi
 
-# Note that $idle is purposely not in quotes to splice away when empty.
-chmod 700 $HOME/prifs/$name $HOME/prifs/.enc/$name &&
-encfs $idle $HOME/prifs/.enc/$name $HOME/prifs/$name
+idle_args=()
+if [[ -n "$idle" ]]; then
+    case "$backend" in
+        # encfs takes minutes, gocryptfs takes a duration with a unit.
+        encfs) idle_args=("--idle=$idle") ;;
+        gocryptfs) idle_args=(-idle "${idle}m") ;;
+    esac
+fi
 
+chmod 700 "$mnt" "$enc" &&
+"$backend" "${idle_args[@]}" "$enc" "$mnt"
