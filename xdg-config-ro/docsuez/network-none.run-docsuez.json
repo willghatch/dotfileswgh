@@ -1,0 +1,9 @@
+{
+  "tags": {
+    "network": {
+      "docker-args": [
+        "--network=none"
+      ]
+    }
+  }
+}
