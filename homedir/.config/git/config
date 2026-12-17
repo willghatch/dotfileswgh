@@ -37,6 +37,7 @@
     shallow = clone --depth 1
     unshallow = fetch --unshallow
     untracked = ls-files --other --directory --exclude-standard
+    show-commit-message = show --no-patch --format=%B
     # These are suggested aliases from Jay.  I'll put theme here but not activate them right now.
     #up = pull --rebase --stat --all
     #undo-commit = reset --soft HEAD^
