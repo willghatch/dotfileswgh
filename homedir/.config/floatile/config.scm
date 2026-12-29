@@ -156,7 +156,8 @@
 ;; Kept to the first load: a reload leaves the keymap alone.
 (floatile-ignore-on-reload
  (floatile-set-xkb-file!
-  "/rootgit/mooncrater-input.rootgit/examples/xkb-layout_qwerty-mod-mooncrater_compiled.xkb"))
+  (or (getenv "FLOATILE_XKB_FILE")
+      "/rootgit/mooncrater-input.rootgit/examples/xkb-layout_qwerty-mod-mooncrater_compiled.xkb")))
 (set-ignored-modifiers! '())
 (define-modifier-alias! 'hyper 'mod2)
 
